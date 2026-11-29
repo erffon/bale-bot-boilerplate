@@ -1,0 +1,10 @@
+/config.local.php
+/.env
+/storage/logs/*
+!/storage/logs/.gitkeep
+/vendor/
+/.idea/
+*.log
+*.tmp
+*.dump
+*.sql.gz
