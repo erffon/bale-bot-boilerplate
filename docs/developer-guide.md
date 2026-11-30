@@ -134,3 +134,59 @@ For a local smoke test, use a development database and token, run PHP's built-in
 - Monitor failed rows in `updates` and structured logs in `storage/logs/`.
 - Keep database retention and user-data deletion policies appropriate for the bot.
 - Read [`docs/agent/security.md`](agent/security.md) before adding uploads, admin features, payments, or integrations.
+
+## 9. Tutorial: import the database schema
+
+Importing the schema means asking MySQL to read `database/schema.sql` and create the empty tables that this bot needs. It does **not** import messages, users, or any other private data. Do this once for each new database, before you register the webhook or start the cron job.
+
+First, create an empty database and a database user through your hosting provider or MySQL administrator. Record the database host, database name, user name, and password; they are the values for `DB_HOST`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in `config.php`.
+
+### Example A: phpMyAdmin
+
+1. Sign in to phpMyAdmin from your hosting control panel.
+2. In the left sidebar, select the empty database you created for this bot. Do not select a database used by another application.
+3. Select the **Import** tab.
+4. Select **Choose File**, then choose this project's `database/schema.sql` file.
+5. Leave the format set to **SQL** and select **Import** (or **Go**).
+6. Wait for phpMyAdmin to show a success message.
+7. Open the database in the sidebar and confirm that these tables exist: `users`, `chats`, `conversations`, `user_states`, `updates`, and `event_logs`.
+
+### Example B: MySQL command line
+
+1. Open PowerShell or a terminal in the project directory.
+2. Run the command below, replacing `BOT_DATABASE` and `BOT_USER` with your database name and user name:
+
+   ```powershell
+   mysql -u BOT_USER -p BOT_DATABASE < database/schema.sql
+   ```
+
+3. When prompted, enter the database user's password. The password is not shown while you type; this is normal.
+4. If the command returns to the prompt without an error, verify the tables:
+
+   ```powershell
+   mysql -u BOT_USER -p -e "USE BOT_DATABASE; SHOW TABLES;"
+   ```
+
+5. Confirm the six table names listed in the phpMyAdmin example are displayed.
+
+If MySQL is on another server or uses a non-default port, include its host with `-h`, and optionally its port with `-P`:
+
+```powershell
+mysql -h DB_HOST -P 3306 -u BOT_USER -p BOT_DATABASE < database/schema.sql
+```
+
+### Example C: hosting control-panel database importer
+
+1. In the control panel, create an empty MySQL database, for example `account_bot`.
+2. Create a MySQL user and assign it to that database with all privileges required by the bot (normally **ALL PRIVILEGES** for that database only).
+3. Open the control panel's phpMyAdmin link or its database import tool.
+4. Select the `account_bot` database, upload `database/schema.sql`, and start the import.
+5. Check that the six tables were created.
+6. Put the exact database host, name, user, and password into `config.php` or the matching environment variables.
+
+### If something goes wrong
+
+- **Access denied:** check that the database user has been assigned to the selected database and that the password is correct.
+- **Unknown database:** create the database first, then run the import again with its exact name.
+- **MySQL version or JSON error:** this schema requires MySQL 8.0 or newer.
+- **Tables already exist:** this is usually safe: the schema uses `CREATE TABLE IF NOT EXISTS`. It will not delete existing bot data, but it also will not update an existing table's structure.
