@@ -10,7 +10,7 @@ For a complete build-and-deploy walkthrough, read the [developer guide](docs/dev
 2. Edit `config.php` on the server, setting `BALE_BOT_TOKEN`, database fields, and a long random `BALE_WEBHOOK_SECRET`. Environment variables override defaults; direct values in this file work on shared hosting. Keep the file outside a public document root where possible.
 3. Upload the repository and point the domain document root to `public/`. If the host cannot change document roots, deny web access to `src/`, `database/`, `storage/`, `config.php`, and `bootstrap.php` with server rules.
 4. Configure Bale to send updates to `https://example.com/webhook.php?secret=YOUR_RANDOM_SECRET` using Bale's `setWebhook` method (the URL must use HTTPS). Bale's documented webhook setup accepts a URL; this template validates its query secret itself.
-5. Schedule `php /path/to/project/cron/dispatch.php` through hosting cron to process webhook updates. The starter handler echoes text with a `Received:` prefix; replace `src/Bot/UpdateHandler.php` with application behavior. If cron is unavailable, set `WEBHOOK_DISPATCH_INLINE=true` and accept longer request times.
+5. Schedule `php /path/to/project/cron/dispatch.php` through hosting cron to process webhook updates. The starter feature replies to `/start` with a greeting. Add bot behavior under `src/<feature>/main.php`; the core dispatches updates to feature handlers. If cron is unavailable, set `WEBHOOK_DISPATCH_INLINE=true` and accept longer request times.
 
 ## Local development
 
@@ -29,7 +29,7 @@ To use polling instead, disable the webhook with Bale's `deleteWebhook`, set `BA
 
 ## Clone and extend
 
-Copy this repository for each bot, use a separate database and token, and set new secrets before deployment. `App\Bale\Bot::call()` exposes any documented Bale method without a transport change. Add ergonomic wrappers in `Bot.php`, update handling in `UpdateHandler.php`, and add feature-specific behavior in focused classes. The client uses JSON for ordinary calls and multipart for local file uploads. Consult Bale's [official Bot API docs](https://docs.bale.ai/) before relying on method availability or optional fields; Bale can differ from Telegram. Unknown update fields remain available in the raw payload.
+Copy this repository for each bot, use a separate database and token, and set new secrets before deployment. Add each feature in its own `src/<feature>/` directory with a `main.php` handler; `src/core.php` discovers those entry points at bootstrap. `UpdateContext` provides common parsed fields while preserving the raw update, and `BotRuntime` shares the bot client and repositories with handlers. `App\Bale\Bot::call()` exposes any documented Bale method without a transport change. Add ergonomic wrappers in `Bot.php` when useful. The client uses JSON for ordinary calls and multipart for local file uploads. Consult Bale's [official Bot API docs](https://docs.bale.ai/) before relying on method availability or optional fields; Bale can differ from Telegram. Unknown update fields remain available in the raw payload.
 
 ## Operations and security
 

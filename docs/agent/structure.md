@@ -28,13 +28,19 @@
 |   `-- schema.sql               MySQL/InnoDB tables, indexes, and utf8mb4 collation
 |-- src/
 |   |-- bootstrap.php            Compatibility include for root bootstrap
+|   |-- core.php                 Discovers feature main.php entry points at bootstrap
+|   |-- example/
+|   |   `-- main.php             Example /start greeting feature
 |   |-- Bale/
 |   |   |-- ApiClient.php        HTTPS JSON/multipart transport, retries, downloads
 |   |   |-- Bot.php              Messaging, media, stickers, callbacks, generic API facade
 |   |   `-- UpdateRouter.php      Optional typed routing facade
 |   |-- Bot/
+|   |   |-- BotRuntime.php       Shared bot and application services for features
+|   |   |-- Core.php             Dispatches updates to registered feature handlers
 |   |   |-- Update.php           Validated envelope preserving unknown update fields
-|   |   `-- UpdateHandler.php    Example routes and application behavior
+|   |   |-- UpdateContext.php    Parsed, read-only fields commonly used by features
+|   |   `-- UpdateHandler.php    Update lifecycle, bookkeeping, and core delegation
 |   |-- Database/
 |   |   |-- Connection.php       Non-persistent PDO MySQL connection
 |   |   |-- ProfileRepository.php Persist Bale users, chats, and conversation events
@@ -51,5 +57,7 @@
 ```
 
 All application classes use the `App\\` namespace and map to `src/`. The webhook validates and stores an update under the unique `update_id`, then acknowledges quickly by default. A cron dispatcher atomically claims pending records with an expiring lease; after a crash, a later run can reclaim them. `WEBHOOK_DISPATCH_INLINE=true` opts into synchronous handling for hosts without cron. Polling and webhook modes are mutually exclusive.
+
+Each immediate feature directory under `src/` can provide a `main.php` that returns a `(UpdateContext, BotRuntime): bool` callable. `src/core.php` discovers and loads these entry points during bootstrap; `Core` offers each update to them in sorted directory order until one returns `true`. Return `false` when a feature does not match the update. `UpdateHandler` creates one `UpdateContext` for each update and keeps logging, profile persistence, fallback callback acknowledgements, and state bookkeeping outside feature code. A feature that claims a callback query must answer it itself.
 
 MySQL coordinates requests; process memory is not used for correctness. State updates lock only the affected `scope_key` row and commit before outbound HTTP calls. Outbound request spacing is local to each PHP process, so keep simultaneous dispatcher processes within Bale's bot-wide quota. Set `public/` as document root and prevent HTTP access to configuration, source, schema, and logs.

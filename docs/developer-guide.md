@@ -47,49 +47,68 @@ For polling development or hosts where a webhook cannot be exposed, delete the c
 
 ## 4. Add bot behavior
 
-Start in `src/Bot/UpdateHandler.php`. `handle()` receives an `Update` containing its unique ID, type, and full raw Bale payload. Read optional fields defensively because a Bale update can be a message, edited message, callback, payment update, or a future update type.
+Bot behavior lives in feature folders under `src/`. Each feature folder has a `main.php` file that returns a handler. The core loads these handlers during bootstrap, then checks them in folder-name order for every update. A handler returns `true` when it handles an update; returning `false` lets the next feature try it. This is update-trigger dispatch, not URL routing.
 
-Example text command handler:
+The starter `/start` behavior is in `src/example/main.php`. Every incoming update is offered to feature handlers. A feature receives an `UpdateContext` with common message fields already extracted, plus the shared `BotRuntime` services:
 
 ```php
-if ($type === 'message' && isset($data['chat']['id'], $data['text'])) {
-    $chatId = $data['chat']['id'];
-    $text = trim($data['text']);
+use App\Bot\BotRuntime;
+use App\Bot\UpdateContext;
 
-    if ($text === '/start') {
-        $this->bot->sendMessage($chatId, 'سلام! خوش آمدید.');
-        return;
+return static function (UpdateContext $update, BotRuntime $runtime): bool {
+    if ($update->type !== 'message' || $update->chatId === null || $update->command !== '/start') {
+        return false;
     }
 
-    $this->bot->sendMessage($chatId, 'دستور را متوجه نشدم.');
-}
+    // Bale usernames are optional. Fall back to the first name, then "there".
+    $name = trim($update->username ?? '');
+    if ($name === '') {
+        $name = trim($update->firstName ?? '');
+    }
+    if ($name === '') {
+        $name = 'there';
+    }
+
+    $runtime->bot->sendMessage($update->chatId, 'Hello ' . $name);
+    return true;
+};
 ```
 
-For a real application, keep `UpdateHandler` as a thin dispatcher and move commands, services, and validation into focused classes under `src/`. Do not place credentials, business rules, or database SQL in the API client.
+`UpdateContext` also exposes `updateId`, `messageId`, `chatId`, `userId`, `username`, `firstName`, `text`, `caption`, `command`, `messageThreadId`, callback fields (including `inlineMessageId`), the typed update data, and the full raw payload. Optional Bale fields can be absent, so check for `null` before using them. The example feature claims only `/start`, leaving other updates available to later features. If a feature claims a callback query by returning `true`, it should call `answerCallbackQuery()` itself; unhandled callback queries are acknowledged automatically.
+
+To add a feature, create a directory such as `src/help/` and put its `main.php` entry point there. Return a callable with the same `(UpdateContext, BotRuntime): bool` signature. Use `UpdateContext` to match the update or command, and `$runtime->bot` to call Bale. Shared services such as `$runtime->states`, `$runtime->profiles`, and `$runtime->logger` are created once in bootstrap and reused. You can keep helper PHP files alongside the feature entry point and include them from `main.php`; for autoloaded classes, keep the namespace and path casing aligned under `src/`. Do not put business behavior in `UpdateHandler.php` or Bale transport code in feature files.
 
 ## 5. Send messages, keyboards, media, and callbacks
 
 `App\Bale\Bot` provides convenient methods for the common API calls:
 
 ```php
-// Reply to an incoming message.
-$this->bot->reply($chatId, $messageId, 'Received.');
+// Inside a feature handler, reply using the shared bot client and parsed context.
+if ($update->chatId !== null && $update->messageId !== null) {
+    $runtime->bot->reply($update->chatId, (int) $update->messageId, 'Received.');
+}
 
 // Send an inline keyboard. Bale's documented reply_markup fields are passed through.
-$this->bot->sendMessage($chatId, 'Choose:', [
-    'reply_markup' => [
-        'inline_keyboard' => [[
-            ['text' => 'Confirm', 'callback_data' => 'confirm'],
-        ]],
-    ],
-]);
+if ($update->chatId !== null) {
+    $runtime->bot->sendMessage($update->chatId, 'Choose:', [
+        'reply_markup' => [
+            'inline_keyboard' => [[
+                ['text' => 'Confirm', 'callback_data' => 'confirm'],
+            ]],
+        ],
+    ]);
+}
 
 // Answer a callback promptly.
-$this->bot->answerCallbackQuery($callbackId, ['text' => 'Saved']);
+if ($update->callbackQueryId !== null) {
+    $runtime->bot->answerCallbackQuery($update->callbackQueryId, ['text' => 'Saved']);
+}
 
 // Reuse a Bale file ID or upload a local file.
-$this->bot->sendPhoto($chatId, $photoFileId);
-$this->bot->upload('sendPhoto', ['chat_id' => $chatId], 'photo', __DIR__ . '/../../private/banner.jpg');
+if ($update->chatId !== null) {
+    $runtime->bot->sendPhoto($update->chatId, $photoFileId);
+    $runtime->bot->upload('sendPhoto', ['chat_id' => $update->chatId], 'photo', __DIR__ . '/../../private/banner.jpg');
+}
 ```
 
 Use `sendDocument`, `sendAudio`, `sendVideo`, `sendSticker`, `sendAnimation`, `sendVoice`, `sendLocation`, `editMessageText`, `editReplyMarkup`, `deleteMessage`, and `sendChatAction` in the same way. Use `getFile()` then `downloadFile()` only with a controlled destination outside the web root.
@@ -97,7 +116,7 @@ Use `sendDocument`, `sendAudio`, `sendVideo`, `sendSticker`, `sendAnimation`, `s
 When Bale adds a method before this facade has a wrapper, use the generic method and then add a small typed wrapper once the application needs it repeatedly:
 
 ```php
-$result = $this->bot->call('someBaleMethod', ['chat_id' => $chatId]);
+$result = $runtime->bot->call('someBaleMethod', ['chat_id' => $update->chatId]);
 ```
 
 ## 6. Persist state safely
@@ -105,7 +124,7 @@ $result = $this->bot->call('someBaleMethod', ['chat_id' => $chatId]);
 `StateRepository` keeps small JSON state records by a stable scope key. Use `updateAtomically()` when the new state depends on the old value:
 
 ```php
-$this->states->updateAtomically('chat:' . $chatId, static function (array $state): array {
+$runtime->states->updateAtomically('chat:' . $update->chatId, static function (array $state): array {
     $state['step'] = 'awaiting_phone';
     return $state;
 });
@@ -121,6 +140,11 @@ Run syntax checks from the project directory:
 php -l bootstrap.php
 php -l public/webhook.php
 php -l src/Bot/UpdateHandler.php
+php -l src/Bot/UpdateContext.php
+php -l src/Bot/BotRuntime.php
+php -l src/Bot/Core.php
+php -l src/core.php
+php -l src/example/main.php
 ```
 
 For a local smoke test, use a development database and token, run PHP's built-in server against `public/`, expose it through an HTTPS tunnel, register that tunnel as the Bale webhook, send `/start`, and inspect `storage/logs/app.log`. Do not commit test tokens, captured payloads, or production logs.
