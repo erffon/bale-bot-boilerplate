@@ -76,7 +76,7 @@ return static function (UpdateContext $update, BotRuntime $runtime): bool {
 
 `UpdateContext` also exposes `updateId`, `messageId`, `chatId`, `userId`, `username`, `firstName`, `text`, `caption`, `command`, `messageThreadId`, callback fields (including `inlineMessageId`), the typed update data, and the full raw payload. Optional Bale fields can be absent, so check for `null` before using them. The example feature claims only `/start`, leaving other updates available to later features. If a feature claims a callback query by returning `true`, it should call `answerCallbackQuery()` itself; unhandled callback queries are acknowledged automatically.
 
-To add a feature, create a directory such as `src/help/` and put its `main.php` entry point there. Return a callable with the same `(UpdateContext, BotRuntime): bool` signature. Use `UpdateContext` to match the update or command, and `$runtime->bot` to call Bale. Shared services such as `$runtime->states`, `$runtime->profiles`, and `$runtime->logger` are created once in bootstrap and reused. You can keep helper PHP files alongside the feature entry point and include them from `main.php`; for autoloaded classes, keep the namespace and path casing aligned under `src/`. Do not put business behavior in `UpdateHandler.php` or Bale transport code in feature files.
+To add a feature, create a directory such as `src/help/` and put its `main.php` entry point there. Return a callable with the same `(UpdateContext, BotRuntime): bool` signature. Use `UpdateContext` to match the update or command, and `$runtime->bot` to call Bale. Shared services such as `$runtime->states`, `$runtime->profiles`, and `$runtime->logger` are created once in bootstrap and reused. Keep feature helper classes in the same feature directory and match their namespace casing to the file path; the autoloader checks `core/` first, then `src/`. Do not put business behavior in `UpdateHandler.php` or Bale transport code in feature files.
 
 ## 5. Send messages, keyboards, media, and callbacks
 
@@ -139,10 +139,10 @@ Run syntax checks from the project directory:
 ```text
 php -l bootstrap.php
 php -l public/webhook.php
-php -l src/Bot/UpdateHandler.php
-php -l src/Bot/UpdateContext.php
-php -l src/Bot/BotRuntime.php
-php -l src/Bot/Core.php
+php -l core/Bot/UpdateHandler.php
+php -l core/Bot/UpdateContext.php
+php -l core/Bot/BotRuntime.php
+php -l core/Bot/Core.php
 php -l src/core.php
 php -l src/example/main.php
 ```
@@ -152,7 +152,7 @@ For a local smoke test, use a development database and token, run PHP's built-in
 ## 8. Production checklist
 
 - Import the schema before registering the webhook.
-- Expose only `public/`; prevent HTTP access to `config.php`, `src/`, `database/`, and `storage/`.
+- Expose only `public/`; prevent HTTP access to `config.php`, `src/`, `core/`, `database/`, and `storage/`.
 - Use HTTPS and a separate token/database for each bot.
 - Configure a cron job when inline dispatch is disabled.
 - Monitor failed rows in `updates` and structured logs in `storage/logs/`.

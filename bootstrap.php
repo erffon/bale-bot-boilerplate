@@ -2,8 +2,15 @@
 declare(strict_types=1);
 if(PHP_VERSION_ID<80100) throw new RuntimeException('PHP 8.1 or newer is required.');
 if(PHP_SAPI!=='cli') ini_set('display_errors','0');
-require_once __DIR__.'/src/Support/Exceptions.php';
-spl_autoload_register(static function(string $class): void { if(!str_starts_with($class,'App\\')) return; $path=__DIR__.'/src/'.str_replace('\\','/',substr($class,4)).'.php'; if(is_file($path)) require_once $path; });
+require_once __DIR__.'/core/Support/Exceptions.php';
+spl_autoload_register(static function(string $class): void {
+    if(!str_starts_with($class,'App\\')) return;
+    $relative=str_replace('\\','/',substr($class,4)).'.php';
+    foreach(['core','src'] as $base) {
+        $path=__DIR__.'/'.$base.'/'.$relative;
+        if(is_file($path)) { require_once $path; return; }
+    }
+});
 $config=require __DIR__.'/config.php';
 $logger=new App\Support\Logger($config['logging']['file'],$config['logging']['level'],$config['logging']['max_bytes'],$config['logging']['max_rotated_files']);
 set_exception_handler(static function(Throwable $e) use($logger): void { $logger->error('Unhandled exception',['exception'=>get_class($e)]); if(PHP_SAPI!=='cli' && !headers_sent()) { http_response_code(500); header('Content-Type: application/json; charset=utf-8'); echo '{"ok":false,"error":"internal_error"}'; } });

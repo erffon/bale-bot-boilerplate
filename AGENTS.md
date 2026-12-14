@@ -2,11 +2,11 @@
 
 ## Project Structure & Module Organization
 
-This checkout currently contains only `.idea/` project metadata. No application source, tests, assets, or dependency manifests are present yet. As the project grows, keep runtime code in a clearly named source directory (for example, `src/`), tests in `tests/`, and static files in `assets/`. Keep generated output and local IDE state out of source control unless the project explicitly needs them.
+This is a PHP 8.1+ Bale bot boilerplate. Keep framework code in `core/` and bot features in `src/`. The `src/` directory should contain `core.php` plus one directory per feature; each feature directory exposes its behavior through `main.php`. Keep generated output and local IDE state out of source control unless the project explicitly needs them.
 
 ## Build, Test, and Development Commands
 
-No build or test commands are defined in this checkout. Before adding commands, add the appropriate project manifest or task file and document the canonical workflows here. For PHP contributions, use the project’s configured PHP runtime and add reproducible Composer scripts for common tasks when Composer is introduced; do not assume a particular framework or test runner.
+There is no Composer manifest or test framework configured. Use the project PHP runtime for syntax checks (`php -l`) and document any new repeatable development commands when they are introduced. Do not assume a particular framework or test runner.
 
 ## Coding Style & Naming Conventions
 

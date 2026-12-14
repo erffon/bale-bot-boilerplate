@@ -1,4 +1,8 @@
 Options -Indexes
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^(src|core)(/|$) - [F,L,NC]
+</IfModule>
 <FilesMatch "^(config\.php|bootstrap\.php|\.env.*|.*\.sql|.*\.log)$">
     Require all denied
 </FilesMatch>
